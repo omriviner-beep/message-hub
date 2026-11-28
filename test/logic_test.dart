@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:message_hub/core/db.dart';
 import 'package:message_hub/core/models.dart';
 import 'package:message_hub/core/native.dart';
+import 'package:message_hub/core/settings.dart';
 import 'package:message_hub/core/stats.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:message_hub/gmail/classifier.dart';
 import 'package:message_hub/gmail/gmail_service.dart';
 import 'package:message_hub/sms/sms_screen.dart' show isAutomatedSender;
@@ -21,6 +23,7 @@ MsgEvent ev(DateTime t, {bool out = false, String c = 'x', int b = 0}) =>
 void main() {
   quotaTests();
   taxonomyTests();
+  scanScopeTests();
   group('stats', () {
     final now = DateTime(2026, 11, 26, 15);
     final events = [
@@ -366,6 +369,42 @@ void taxonomyTests() {
       expect(Taxonomy(customs: back).customsJson(), tax.customsJson());
       expect(back[2].parent, 'c_amz');
       expect(Taxonomy.customsFromJson('garbage'), isEmpty);
+    });
+  });
+}
+
+void scanScopeTests() {
+  group('scan scope', () {
+    test('builds Gmail queries from simple choices', () {
+      expect(buildGmailQuery(ScanRange.year, false, ''), 'newer_than:1y -in:chats');
+      expect(buildGmailQuery(ScanRange.all, true, ''), 'in:inbox -in:chats');
+      expect(buildGmailQuery(ScanRange.month, true, '  larger:5M '), 'larger:5M');
+    });
+
+    test('maps queries saved by older versions', () {
+      expect(parseLegacyQuery('newer_than:1y -in:chats'), (ScanRange.year, false));
+      expect(parseLegacyQuery('newer_than:3y -in:chats'), (ScanRange.years3, false));
+      expect(parseLegacyQuery('-in:chats'), (ScanRange.all, false));
+      expect(parseLegacyQuery('in:inbox newer_than:3m'), (ScanRange.quarter, true));
+      expect(parseLegacyQuery('newer_than:2y -in:chats'), isNull); // not a preset -> kept as custom
+      expect(parseLegacyQuery('from:amazon.com'), isNull);
+    });
+
+    test('settings migrate an old saved query', () async {
+      SharedPreferences.setMockInitialValues({'gmailQuery': 'newer_than:3y -in:chats'});
+      final st = await Settings.load();
+      expect(st.scanRange, ScanRange.years3);
+      expect(st.customQuery, '');
+      expect(st.gmailQuery, 'newer_than:3y -in:chats');
+
+      SharedPreferences.setMockInitialValues({'gmailQuery': 'larger:10M'});
+      final st2 = await Settings.load();
+      expect(st2.customQuery, 'larger:10M');
+      expect(st2.gmailQuery, 'larger:10M');
+      st2.customQuery = '';
+      st2.scanRange = ScanRange.all;
+      expect(st2.gmailQuery, '-in:chats');
+      expect(st2.scanScopeLabel, 'כל הזמן · כל הדואר');
     });
   });
 }

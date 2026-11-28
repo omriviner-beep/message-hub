@@ -170,8 +170,8 @@ class AppState extends ChangeNotifier {
       final known = refresh ? <String>{} : await db.knownMailIds();
       final fresh = ids.where((i) => !known.contains(i)).toList();
       notice = fresh.isEmpty
-          ? 'אין הודעות חדשות לסריקה (נמצאו ${ids.length} הודעות לפי השאילתה, כולן כבר נסרקו). '
-                'כדי לסרוק הודעות ישנות יותר, שנה את שאילתת החיפוש במסך ההגדרות.'
+          ? 'אין הודעות חדשות לסריקה (כל ${ids.length} המיילים בטווח "${settings.scanScopeLabel}" כבר נסרקו). '
+                'כדי לסרוק מיילים ישנים יותר, הרחב את טווח הסריקה במסך ההגדרות.'
           : null;
       final clf = MailClassifier(cfg, contacted: await db.contacted());
       final tax = taxonomy;

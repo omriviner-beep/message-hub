@@ -65,7 +65,7 @@ class _GmailBody extends StatelessWidget {
         SectionCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(s.gmailAddress!, style: Theme.of(context).textTheme.titleMedium),
-            Text('${formatCount(s.mail.length)} הודעות נסרקו · שאילתה: ${s.settings.gmailQuery}',
+            Text('${formatCount(s.mail.length)} הודעות נסרקו · ${s.settings.scanScopeLabel}',
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [

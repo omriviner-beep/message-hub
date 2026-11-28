@@ -16,11 +16,42 @@ class Settings {
   int get periodDays => _p.getInt('periodDays') ?? 30;
   set periodDays(int v) => _p.setInt('periodDays', v);
 
-  String get gmailQuery => _p.getString('gmailQuery') ?? 'newer_than:1y -in:chats';
-  set gmailQuery(String v) => _p.setString('gmailQuery', v);
+  // ------------------------------------------------------------- Gmail scan scope
 
-  int get gmailMax => _p.getInt('gmailMax') ?? 5000;
-  set gmailMax(int v) => _p.setInt('gmailMax', v);
+  /// How far back to scan. Replaces typing a raw Gmail query.
+  ScanRange get scanRange {
+    final stored = ScanRange.values.asNameMap()[_p.getString('scanRange')];
+    if (stored != null) return stored;
+    return parseLegacyQuery(_p.getString('gmailQuery'))?.$1 ?? ScanRange.year;
+  }
+
+  set scanRange(ScanRange v) => _p.setString('scanRange', v.name);
+
+  /// Only mail still in the inbox (skip archived mail).
+  bool get scanInboxOnly =>
+      _p.getBool('scanInboxOnly') ?? parseLegacyQuery(_p.getString('gmailQuery'))?.$2 ?? false;
+  set scanInboxOnly(bool v) => _p.setBool('scanInboxOnly', v);
+
+  /// Advanced: a raw Gmail search query that overrides the simple choices when set.
+  String get customQuery {
+    final c = _p.getString('customQuery');
+    if (c != null) return c;
+    final legacy = _p.getString('gmailQuery');
+    return legacy != null && parseLegacyQuery(legacy) == null ? legacy : '';
+  }
+
+  set customQuery(String v) => _p.setString('customQuery', v.trim());
+
+  String get gmailQuery => buildGmailQuery(scanRange, scanInboxOnly, customQuery);
+
+  /// Human description of what a scan covers, e.g. "שנה אחרונה · כל הדואר".
+  String get scanScopeLabel => customQuery.isNotEmpty
+      ? 'חיפוש מותאם: $customQuery'
+      : '${scanRange.label} · ${scanInboxOnly ? 'רק תיבת הדואר הנכנס' : 'כל הדואר'}';
+
+  /// Safety cap on messages per scan (advanced).
+  int get gmailMax => _p.getInt('gmailMax2') ?? 100000;
+  set gmailMax(int v) => _p.setInt('gmailMax2', v);
 
   List<String> get myAddresses => _list('myAddresses');
   set myAddresses(List<String> v) => _p.setStringList('myAddresses', v);
@@ -113,3 +144,31 @@ class Settings {
 
 List<String> splitList(String s) =>
     s.split(RegExp(r'[,\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
+enum ScanRange {
+  month('חודש אחרון', 'newer_than:1m'),
+  quarter('3 חודשים אחרונים', 'newer_than:3m'),
+  year('שנה אחרונה', 'newer_than:1y'),
+  years3('3 שנים אחרונות', 'newer_than:3y'),
+  all('כל הזמן', null);
+
+  final String label;
+  final String? query;
+  const ScanRange(this.label, this.query);
+}
+
+String buildGmailQuery(ScanRange range, bool inboxOnly, String custom) {
+  if (custom.trim().isNotEmpty) return custom.trim();
+  return [?range.query, if (inboxOnly) 'in:inbox', '-in:chats'].join(' ');
+}
+
+/// Maps a query saved by older versions back to the simple choices; null if it was custom.
+(ScanRange, bool)? parseLegacyQuery(String? q) {
+  if (q == null) return null;
+  final parts = q.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toSet()..remove('-in:chats');
+  final inbox = parts.remove('in:inbox');
+  if (parts.isEmpty) return (ScanRange.all, inbox);
+  if (parts.length > 1) return null;
+  final r = ScanRange.values.where((r) => r.query == parts.single).firstOrNull;
+  return r == null ? null : (r, inbox);
+}

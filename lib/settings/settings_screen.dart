@@ -17,8 +17,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final family = TextEditingController(text: s.settings.familyAddresses.join('\n'));
   late final familyNames = TextEditingController(text: s.settings.familyNames.join(', '));
   late final friends = TextEditingController(text: s.settings.friendAddresses.join('\n'));
-  late final query = TextEditingController(text: s.settings.gmailQuery);
+  late final query = TextEditingController(text: s.settings.customQuery);
   late final max = TextEditingController(text: '${s.settings.gmailMax}');
+  late ScanRange range = s.settings.scanRange;
+  late bool inboxOnly = s.settings.scanInboxOnly;
   late final waName = TextEditingController(text: s.settings.waMyName);
   late final clientId = TextEditingController(text: s.settings.googleWebClientId);
   late bool fromSent = s.settings.friendsFromSent;
@@ -29,8 +31,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     st.familyNames = splitList(familyNames.text);
     st.friendAddresses = splitList(friends.text);
     st.friendsFromSent = fromSent;
-    st.gmailQuery = query.text.trim();
-    st.gmailMax = int.tryParse(max.text) ?? 5000;
+    st.scanRange = range;
+    st.scanInboxOnly = inboxOnly;
+    st.customQuery = query.text;
+    st.gmailMax = int.tryParse(max.text) ?? 100000;
     st.waMyName = waName.text.trim();
     st.googleWebClientId = clientId.text.trim();
     await s.reclassify();
@@ -67,10 +71,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
       SectionCard(
         title: 'סריקת Gmail',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextField(controller: query, textDirection: TextDirection.ltr,
-              decoration: dec('שאילתת חיפוש', 'newer_than:1y  /  in:inbox  /  larger:5M')),
-          const SizedBox(height: 12),
-          TextField(controller: max, keyboardType: TextInputType.number, decoration: dec('מספר הודעות מקסימלי')),
+          Text('אילו מיילים לסרוק?', style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final r in ScanRange.values)
+              ChoiceChip(
+                label: Text(r.label),
+                selected: range == r && query.text.trim().isEmpty,
+                onSelected: (_) => setState(() {
+                  range = r;
+                  query.clear();
+                }),
+              ),
+          ]),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: inboxOnly,
+            onChanged: query.text.trim().isEmpty ? (v) => setState(() => inboxOnly = v) : null,
+            title: const Text('רק תיבת הדואר הנכנס'),
+            subtitle: const Text('כבוי: גם מיילים שהועברו לארכיון'),
+          ),
+          Text('בערך דקה לכל 1,000 מיילים. סריקה חוזרת מורידה רק מיילים חדשים, '
+              'ואם מרחיבים את הטווח היא משלימה רק את מה שחסר.',
+              style: Theme.of(context).textTheme.bodySmall),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            title: const Text('מתקדם'),
+            initiallyExpanded: query.text.trim().isNotEmpty,
+            children: [
+              TextField(
+                controller: query,
+                textDirection: TextDirection.ltr,
+                onChanged: (_) => setState(() {}),
+                decoration: dec('חיפוש Gmail מותאם (אופציונלי)', 'larger:5M  /  from:amazon.com'),
+              ),
+              const SizedBox(height: 4),
+              Text('אותו תחביר כמו בתיבת החיפוש של Gmail. כשהשדה מלא, הוא מחליף את הבחירות למעלה.',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 12),
+              TextField(controller: max, keyboardType: TextInputType.number, decoration: dec('מספר מיילים מקסימלי לסריקה')),
+            ],
+          ),
           if (s.isAndroid) ...[
             const SizedBox(height: 12),
             TextField(
