@@ -49,3 +49,4 @@ app.*.map.json
 message-hub-arm64.apk
 android/build/
 message-hub-lite-arm64.apk
+dist/

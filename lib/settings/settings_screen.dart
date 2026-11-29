@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../core/app_info.dart';
 import '../core/settings.dart';
 import '../widgets/common.dart';
 
@@ -139,6 +140,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: FilledButton(onPressed: _save, child: const Text('שמירה')),
       ),
       const SizedBox(height: 16),
+      SectionCard(
+        title: 'אודות',
+        child: FutureBuilder<AppInfo>(
+          future: AppInfo.load(),
+          builder: (context, snap) {
+            final info = snap.data;
+            if (info == null) return const SizedBox(height: 40);
+            final t = Theme.of(context).textTheme;
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(info.short, style: t.titleMedium),
+              const SizedBox(height: 4),
+              Text(info.details, style: t.bodySmall, textDirection: TextDirection.ltr),
+              const SizedBox(height: 4),
+              Text('הקוד של הגרסה הזו שמור ב-GitHub תחת התג ${info.tag}.', style: t.bodySmall),
+            ]);
+          },
+        ),
+      ),
       const InfoBox(
         icon: Icons.privacy_tip_outlined,
         title: 'פרטיות',
