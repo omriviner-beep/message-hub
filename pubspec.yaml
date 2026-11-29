@@ -25,7 +25,6 @@ dependencies:
   path: ^1.9.1
   intl: any
   provider: ^6.1.5
-  package_info_plus: ^10.2.0
   http: ^1.4.0
 
 dev_dependencies:

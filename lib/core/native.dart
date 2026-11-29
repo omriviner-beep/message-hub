@@ -59,6 +59,17 @@ class NativeBridge {
     ];
   }
 
+  /// (versionName, versionCode) from the installed package.
+  static Future<(String, String)?> appVersion() async {
+    if (!supported) return null;
+    try {
+      final m = await _ch.invokeMapMethod<String, Object?>('appVersion');
+      return m == null ? null : ('${m['name']}', '${m['code']}');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> keepScreenOn(bool on) async {
     if (!supported) return;
     try {

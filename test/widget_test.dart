@@ -12,7 +12,6 @@ import 'package:message_hub/gmail/gmail_service.dart';
 import 'package:message_hub/main.dart';
 import 'package:message_hub/settings/settings_screen.dart';
 import 'package:message_hub/whatsapp/chat_parser.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -24,7 +23,6 @@ void main() {
     addTearDown(tester.view.reset);
     await initializeDateFormatting('he');
     SharedPreferences.setMockInitialValues({});
-    PackageInfo.setMockInitialValues(appName: 'x', packageName: 'x', version: '9.9.9', buildNumber: '99', buildSignature: '');
     sqfliteFfiInit();
 
     final state = await tester.runAsync(() async {
@@ -61,9 +59,9 @@ void main() {
 
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('הגדרות')));
     await tester.pumpAndSettle();
-    await tester.dragUntilVisible(find.textContaining('גרסה 9.9.9 (99)'),
+    await tester.dragUntilVisible(find.textContaining('גרסה ? (?)'),
         find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first, const Offset(0, -300));
-    expect(find.textContaining('גרסה 9.9.9 (99)'), findsOneWidget);
+    expect(find.textContaining('גרסה ? (?)'), findsOneWidget); // no platform in tests
 
     for (final tab in ['Gmail', 'וואטסאפ', if (!isLite) 'SMS', 'הגדרות', 'סקירה']) {
       await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));

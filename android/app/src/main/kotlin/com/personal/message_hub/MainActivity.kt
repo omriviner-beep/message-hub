@@ -46,6 +46,13 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    "appVersion" -> {
+                        val info = packageManager.getPackageInfo(packageName, 0)
+                        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else {
+                            @Suppress("DEPRECATION") info.versionCode.toLong()
+                        }
+                        result.success(mapOf("name" to info.versionName, "code" to code.toString()))
+                    }
                     "notificationAccessGranted" -> result.success(notificationAccessGranted())
                     "openNotificationAccessSettings" -> {
                         openNotificationSettings()

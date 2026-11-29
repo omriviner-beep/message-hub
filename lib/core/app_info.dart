@@ -1,8 +1,10 @@
-import 'package:package_info_plus/package_info_plus.dart';
-
 import 'edition.dart';
+import 'native.dart';
 
 // Stamped by tool/release.sh; empty in local debug builds.
+// APP_VERSION / APP_BUILD are the fallback where the platform can't be asked (iOS, tests).
+const _definedVersion = String.fromEnvironment('APP_VERSION', defaultValue: '?');
+const _definedBuild = String.fromEnvironment('APP_BUILD', defaultValue: '?');
 const gitCommit = String.fromEnvironment('GIT_COMMIT');
 const buildDate = String.fromEnvironment('BUILD_DATE');
 
@@ -13,13 +15,10 @@ class AppInfo {
   const AppInfo(this.version, this.build);
 
   static Future<AppInfo> load() async {
-    try {
-      final p = await PackageInfo.fromPlatform();
-      // Android flavors append "-lite" to versionName; the edition is shown separately.
-      return AppInfo(p.version.replaceFirst(RegExp(r'-lite$'), ''), p.buildNumber);
-    } catch (_) {
-      return const AppInfo('?', '?');
-    }
+    final native = await NativeBridge.appVersion();
+    if (native == null) return const AppInfo(_definedVersion, _definedBuild);
+    // Android flavors append "-lite" to versionName; the edition is shown separately.
+    return AppInfo(native.$1.replaceFirst(RegExp(r'-lite$'), ''), native.$2);
   }
 
   String get edition => isLite ? 'קלה' : 'מלאה';

@@ -23,7 +23,7 @@ grep -q "^## $version" CHANGELOG.md || { echo "Add a '## $version' section to CH
 
 commit=$(git rev-parse --short HEAD)
 date=$(date +%Y-%m-%d)
-defines=(--dart-define=GIT_COMMIT="$commit" --dart-define=BUILD_DATE="$date")
+defines=(--dart-define=GIT_COMMIT="$commit" --dart-define=BUILD_DATE="$date" --dart-define=APP_VERSION="$version" --dart-define=APP_BUILD="$build")
 
 echo "== Testing"
 flutter test
