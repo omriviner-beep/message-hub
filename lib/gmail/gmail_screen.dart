@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import 'classifier.dart';
 import 'categories_page.dart';
 import 'diagnostics_page.dart';
+import 'quick_clean_page.dart';
 
 class GmailScreen extends StatelessWidget {
   const GmailScreen({super.key});
@@ -86,6 +87,13 @@ class _GmailBody extends StatelessWidget {
                 icon: const Icon(Icons.label_outline),
                 label: const Text('תיוג ב-Gmail'),
               ),
+              OutlinedButton.icon(
+                onPressed: s.mail.isEmpty
+                    ? null
+                    : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MailingListsPage())),
+                icon: const Icon(Icons.unsubscribe_outlined),
+                label: const Text('רשימות תפוצה'),
+              ),
               TextButton.icon(
                 onPressed: busy
                     ? null
@@ -97,6 +105,7 @@ class _GmailBody extends StatelessWidget {
           ]),
         ),
       if (s.mail.isNotEmpty) ...[
+        QuickCleanBanner(s),
         SectionCard(
           title: 'מיילים ביום',
           trailing: const Legend(),
@@ -209,14 +218,17 @@ class MailListPage extends StatefulWidget {
   final String title;
   final Set<String>? categories; // keys (already expanded to sub-categories)
   final Set<String>? senders;
-  const MailListPage({super.key, required this.title, this.categories, this.senders});
+  final Set<String>? ids; // an explicit set of messages (e.g. a quick-clean suggestion)
+  final int? initialOlderThan;
+  const MailListPage(
+      {super.key, required this.title, this.categories, this.senders, this.ids, this.initialOlderThan});
 
   @override
   State<MailListPage> createState() => _MailListPageState();
 }
 
 class _MailListPageState extends State<MailListPage> {
-  int? olderThan;
+  late int? olderThan = widget.initialOlderThan;
   bool unreadOnly = false;
   final Set<String> excluded = {};
   final Set<String> optedIn = {}; // "important" mail the user ticked by hand
@@ -236,14 +248,17 @@ class _MailListPageState extends State<MailListPage> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final msgs = s.selectMail(
-      categories: widget.categories,
-      senders: widget.senders,
-      olderThanDays: olderThan,
-      unreadOnly: unreadOnly,
-      includeImportant: true,
-      includeStarred: true,
-    );
+    final msgs = s
+        .selectMail(
+          categories: widget.categories,
+          senders: widget.senders,
+          olderThanDays: olderThan,
+          unreadOnly: unreadOnly,
+          includeImportant: true,
+          includeStarred: true,
+        )
+        .where((m) => widget.ids == null || widget.ids!.contains(m.id))
+        .toList();
     final chosen = msgs.where(isChosen).toList();
     final protected = widget.categories?.any(s.taxonomy.isProtected) ?? false;
     final busy = s.progress != null;
@@ -301,11 +316,16 @@ class _MailListPageState extends State<MailListPage> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
-        if (unsub.isNotEmpty && widget.senders != null)
+        if (unsub.isNotEmpty && widget.senders?.length == 1)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: SelectableText('ביטול מנוי: ${unsub.length > 120 ? '${unsub.substring(0, 120)}…' : unsub}',
-                style: Theme.of(context).textTheme.bodySmall),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: s.settings.unsubscribed.containsKey(widget.senders!.first)
+                ? Text('✓ ביטלת את המנוי לשולח הזה', style: Theme.of(context).textTheme.bodySmall)
+                : OutlinedButton.icon(
+                    onPressed: busy ? null : () => runUnsubscribe(context, s, widget.senders!.first),
+                    icon: const Icon(Icons.unsubscribe_outlined),
+                    label: const Text('ביטול מנוי'),
+                  ),
           ),
         Expanded(
           child: ListView.builder(

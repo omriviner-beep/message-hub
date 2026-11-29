@@ -8,6 +8,7 @@ import 'package:message_hub/core/settings.dart';
 import 'package:message_hub/gmail/categories_page.dart';
 import 'package:message_hub/gmail/classifier.dart';
 import 'package:message_hub/gmail/gmail_screen.dart';
+import 'package:message_hub/gmail/quick_clean_page.dart';
 import 'package:message_hub/gmail/gmail_service.dart';
 import 'package:message_hub/main.dart';
 import 'package:message_hub/settings/settings_screen.dart';
@@ -106,6 +107,18 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'store.com');
     await tester.pumpAndSettle();
     expect(find.textContaining('החוקים מתאימים ל-'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Quick clean and mailing lists render.
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(builder: (_) => const QuickCleanPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('פרסומות ישנות מחודש'), findsOneWidget);
+    expect(find.text('ניקוי'), findsWidgets);
+    expect(tester.takeException(), isNull, reason: 'quick clean');
+    nav.push(MaterialPageRoute(builder: (_) => const MailingListsPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('רק כאלה שלא פתחתי'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

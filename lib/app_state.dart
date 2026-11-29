@@ -12,6 +12,7 @@ import 'core/native.dart';
 import 'core/settings.dart';
 import 'gmail/classifier.dart';
 import 'gmail/gmail_service.dart';
+import 'gmail/unsubscribe.dart';
 import 'package:googleapis/gmail/v1.dart' show DetailedApiRequestError;
 import 'whatsapp/chat_parser.dart';
 import 'whatsapp/media_scanner.dart';
@@ -280,6 +281,25 @@ class AppState extends ChangeNotifier {
     await db.deleteMail(ids);
     final gone = ids.toSet();
     mail = mail.where((m) => !gone.contains(m.id)).toList();
+  });
+
+  // ------------------------------------------------------------- unsubscribe
+
+  Future<UnsubOptions?> unsubscribeOptions(String sender) =>
+      _run('בודק אפשרויות ביטול', () => gmail.unsubscribeOptions(sender));
+
+  /// Performs the best automatic unsubscribe; returns the method used, or null on failure.
+  /// For [UnsubMethod.browser] the caller has already opened the page.
+  Future<UnsubMethod?> unsubscribe(String sender, UnsubOptions o) => _run('ביטול מנוי', () async {
+    var method = o.method;
+    if (method == UnsubMethod.oneClick && !await postOneClick(o.web.first)) {
+      // the sender's server refused - fall back to e-mail if offered
+      if (o.mail.isEmpty) throw StateError('השרת של השולח לא אישר את הביטול. נסה דרך דף הביטול.');
+      method = UnsubMethod.email;
+    }
+    if (method == UnsubMethod.email) await gmail.sendUnsubscribeEmail(o.mail.first);
+    settings.markUnsubscribed(sender);
+    return method;
   });
 
   Future<void> archiveMail(List<MailMeta> msgs) => _run('ארכוב', () async {

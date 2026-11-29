@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,8 @@ import 'package:message_hub/core/stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:message_hub/gmail/classifier.dart';
 import 'package:message_hub/gmail/gmail_service.dart';
+import 'package:message_hub/gmail/quick_clean.dart';
+import 'package:message_hub/gmail/unsubscribe.dart';
 import 'package:message_hub/sms/sms_screen.dart' show isAutomatedSender;
 import 'package:message_hub/whatsapp/chat_parser.dart';
 import 'package:message_hub/whatsapp/media_scanner.dart';
@@ -24,6 +27,7 @@ void main() {
   quotaTests();
   taxonomyTests();
   scanScopeTests();
+  cleanupTests();
   group('stats', () {
     final now = DateTime(2026, 11, 26, 15);
     final events = [
@@ -405,6 +409,73 @@ void scanScopeTests() {
       st2.scanRange = ScanRange.all;
       expect(st2.gmailQuery, '-in:chats');
       expect(st2.scanScopeLabel, 'כל הזמן · כל הדואר');
+    });
+  });
+}
+
+void cleanupTests() {
+  group('unsubscribe parsing', () {
+    test('mailto and https, one-click', () {
+      final o = parseListUnsubscribe('<mailto:unsub@list.com?subject=stop>, <https://list.com/u?id=1>',
+          post: 'List-Unsubscribe=One-Click');
+      expect(o.mail.single.path, 'unsub@list.com');
+      expect(o.web.single.host, 'list.com');
+      expect(o.method, UnsubMethod.oneClick);
+      expect(parseListUnsubscribe('<https://x.com/u>').method, UnsubMethod.browser);
+      expect(parseListUnsubscribe('<mailto:a@b.com>, <https://x.com/u>').method, UnsubMethod.email);
+      expect(parseListUnsubscribe('garbage').method, UnsubMethod.none);
+    });
+
+    test('unsubscribe e-mail is valid base64url RFC 822', () {
+      final raw = buildUnsubscribeEmail(Uri.parse('mailto:u@list.com?subject=unsubscribe%20me'), from: 'me@gmail.com');
+      final text = utf8.decode(base64Url.decode(base64Url.normalize(raw)));
+      expect(text, contains('To: u@list.com'));
+      expect(text, contains('From: me@gmail.com'));
+      expect(text, contains('Subject: =?UTF-8?B?${base64.encode(utf8.encode('unsubscribe me'))}?='));
+    });
+  });
+
+  group('quick clean', () {
+    final now = DateTime(2026, 11, 29);
+    var n = 0;
+    MailMeta m(String from, String cat, int ageDays,
+            {List<String> labels = const ['INBOX'], String unsub = '', int size = 1000}) =>
+        MailMeta(id: '${n++}', sender: from, date: now.subtract(Duration(days: ageDays)), labels: labels,
+            category: cat, listUnsubscribe: unsub, size: size);
+    final mail = [
+      m('deals@a.com', 'promotions', 40),
+      m('deals@a.com', 'promotions', 10), // too new
+      m('deals@a.com', 'promotions', 60, labels: ['INBOX', 'STARRED']), // starred: never
+      m('deals@a.com', 'promotions', 60, labels: ['INBOX', 'IMPORTANT']), // important: not in bulk
+      m('mom@gmail.com', 'family', 400, size: 9 << 20), // protected, but large -> review list only
+      for (var i = 0; i < 3; i++) m('news@b.com', 'newsletters', 5 + i, labels: ['INBOX', 'UNREAD'], unsub: '<x>'),
+      m('news@c.com', 'newsletters', 5, unsub: '<x>'), // opened
+    ];
+    final s = {for (final x in suggestCleanups(mail, const Taxonomy(), now: now)) x.kind: x};
+
+    test('old promotions exclude new, starred and important mail', () {
+      expect(s[CleanKind.promotions]!.mail.length, 1);
+      expect(s[CleanKind.promotions]!.oneTap, isTrue);
+    });
+
+    test('never-opened mailing lists and large mail are review-only', () {
+      expect(s[CleanKind.unopenedLists]!.mail.map((m) => m.sender).toSet(), {'news@b.com'});
+      expect(s[CleanKind.unopenedLists]!.oneTap, isFalse);
+      expect(s[CleanKind.large]!.mail.single.sender, 'mom@gmail.com');
+      expect(s[CleanKind.large]!.oneTap, isFalse);
+      expect(s.containsKey(CleanKind.social), isFalse); // empty suggestions are hidden
+    });
+
+    test('mailing lists group by sender and skip protected categories', () {
+      final lists = mailingLists(mail, const Taxonomy());
+      expect(lists.first.sender, 'news@b.com');
+      expect(lists.first.neverOpened, isTrue);
+      expect(lists.where((l) => l.sender == 'news@c.com').single.neverOpened, isFalse);
+    });
+
+    test('a disabled category produces no suggestion', () {
+      final t = Taxonomy(disabled: {MailCategory.promotions});
+      expect(suggestCleanups(mail, t, now: now).any((x) => x.kind == CleanKind.promotions), isFalse);
     });
   });
 }

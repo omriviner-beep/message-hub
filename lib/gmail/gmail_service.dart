@@ -10,6 +10,7 @@ import 'package:googleapis/gmail/v1.dart' as gm;
 import 'package:http/http.dart' as http;
 
 import 'classifier.dart';
+import 'unsubscribe.dart';
 
 /// gmail.modify: read, label, archive, move to Trash. It cannot delete permanently.
 const gmailScopes = [gm.GmailApi.gmailModifyScope];
@@ -279,6 +280,28 @@ class GmailService {
   }
 
   Future<void> archive(List<String> ids) => modify(ids, remove: ['INBOX']);
+
+  /// Unsubscribe options from the sender's newest message (headers fetched fresh,
+  /// including List-Unsubscribe-Post which the scan does not store).
+  Future<UnsubOptions> unsubscribeOptions(String sender) async {
+    final api = await _fresh();
+    final list = await api.users.messages.list('me', q: 'from:$sender', maxResults: 5);
+    for (final ref in list.messages ?? <gm.Message>[]) {
+      final msg = await api.users.messages
+          .get('me', ref.id!, format: 'metadata', metadataHeaders: ['List-Unsubscribe', 'List-Unsubscribe-Post']);
+      final h = {for (final x in msg.payload?.headers ?? <gm.MessagePartHeader>[]) x.name!.toLowerCase(): x.value ?? ''};
+      final o = parseListUnsubscribe(h['list-unsubscribe'] ?? '', post: h['list-unsubscribe-post'] ?? '');
+      if (!o.isEmpty) return o;
+    }
+    return const UnsubOptions([], []);
+  }
+
+  /// Sends the unsubscribe e-mail for a mailto: link (gmail.modify allows sending).
+  Future<void> sendUnsubscribeEmail(Uri mailto) async {
+    final api = await _fresh();
+    final from = (await api.users.getProfile('me')).emailAddress ?? 'me';
+    await api.users.messages.send(gm.Message(raw: buildUnsubscribeEmail(mailto, from: from)), 'me');
+  }
 
   Future<Map<String, String>> ensureLabels(List<String> names) async {
     final api = await _fresh();

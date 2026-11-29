@@ -70,6 +70,16 @@ class NativeBridge {
     }
   }
 
+  /// Opens a link in the browser. Returns false if it could not be opened.
+  static Future<bool> openUrl(String url) async {
+    if (!supported) return false;
+    try {
+      return await _ch.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> keepScreenOn(bool on) async {
     if (!supported) return;
     try {

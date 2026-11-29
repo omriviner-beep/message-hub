@@ -76,6 +76,11 @@ class Settings {
   String get waMyName => _p.getString('waMyName') ?? '';
   set waMyName(String v) => _p.setString('waMyName', v);
 
+  /// Senders you unsubscribed from (address -> ISO date), shown as a badge.
+  Map<String, String> get unsubscribed => Taxonomy.overridesFromJson(_p.getString('unsubscribed'));
+  void markUnsubscribed(String sender) =>
+      _p.setString('unsubscribed', jsonEncode({...unsubscribed, sender: DateTime.now().toIso8601String()}));
+
   // ------------------------------------------------------------- categories
 
   Set<MailCategory> get disabledCategories =>

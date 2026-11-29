@@ -54,6 +54,14 @@ class MainActivity : FlutterActivity() {
                         result.success(mapOf("name" to info.versionName, "code" to code.toString()))
                     }
                     "notificationAccessGranted" -> result.success(notificationAccessGranted())
+                    "openUrl" -> {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(call.argument<String>("url"))))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     "openNotificationAccessSettings" -> {
                         openNotificationSettings()
                         result.success(null)
