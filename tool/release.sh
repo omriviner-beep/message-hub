@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Freezes a release: tests, builds stamped APKs, tags the commit and pushes the tag.
+# Freezes a release: tests, builds stamped APKs, tags the commit (GitHub Action tags it too).
 #
 #   tool/release.sh            # lite edition (default)
 #   tool/release.sh lite full  # both editions
@@ -41,5 +41,7 @@ done
 
 echo "== Tagging $tag ($commit)"
 git tag -a "$tag" -m "Release $version (build $build)"
-git push origin "$tag"
+# The GitHub Action (.github/workflows/tag-release.yml) also creates the tag when the
+# version bump reaches main, so a failed push here (e.g. a restricted environment) is fine.
+git push origin "$tag" || echo "Tag not pushed - the 'Tag release' GitHub Action will create it."
 ls -la dist/*"$version"*

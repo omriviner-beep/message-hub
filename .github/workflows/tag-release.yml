@@ -1,0 +1,59 @@
+# Freezes every version: when the version in pubspec.yaml changes on main,
+# tag that commit v<version> and publish a GitHub Release with the matching
+# CHANGELOG.md section. APKs are built and signed separately (tool/release.sh).
+#
+# Run it by hand (Actions > Tag release > Run workflow) with "backfill" to tag
+# the versions listed in .github/release-history.txt.
+name: Tag release
+
+on:
+  push:
+    branches: [main]
+    paths: [pubspec.yaml]
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Also tag past versions from .github/release-history.txt"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Backfill past versions
+        if: ${{ inputs.backfill }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while read -r tag sha; do
+            [ -z "$tag" ] && continue
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then continue; fi
+            v="${tag#v}"
+            awk -v v="$v" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+            git tag "$tag" "$sha"
+            git push origin "$tag"
+            gh release create "$tag" --title "$v" --notes-file notes.md --verify-tag
+          done < .github/release-history.txt
+
+      - name: Tag current version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          tag="v$version"
+          git fetch --tags --quiet
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists - nothing to do"; exit 0
+          fi
+          awk -v v="$version" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
+          gh release create "$tag" --title "$version" --notes-file notes.md --verify-tag

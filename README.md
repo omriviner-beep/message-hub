@@ -103,7 +103,12 @@ flutter build apk --release --flavor lite --dart-define=LITE=true --split-per-ab
   ```bash
   tool/release.sh
   ```
-  הסקריפט מריץ את הבדיקות, בונה APK עם מספר הגרסה וה-commit (לתיקייה `dist/`), יוצר תג ודוחף אותו. מספר גרסה שכבר שוחרר לא יתקבל.
+  הסקריפט מריץ את הבדיקות ובונה APK עם מספר הגרסה וה-commit (לתיקייה `dist/`). מספר גרסה שכבר שוחרר לא יתקבל.
+- התג וה-Release ב-GitHub נוצרים אוטומטית ע"י ה-Action ‏`Tag release` כשהעלאת הגרסה מגיעה ל-`main`. להשלמת גרסאות עבר: Actions ← Tag release ← Run workflow ← לסמן backfill.
+
+### מפתח החתימה
+
+כל ה-APK-ים חתומים באותו מפתח (SHA-1 ‏`46:B2:0B:…:2B:D1`). רק כך אפשר להתקין עדכון מעל גרסה קיימת, וטביעת האצבע הזו רשומה בלקוח ה-Android ב-Google Cloud. המפתח **לא** נמצא בריפו. שמור את הקובץ `message-hub-signing.keystore` במקום בטוח, ולפני בנייה העתק אותו ל-`~/.android/debug.keystore` (סיסמה: `android`, alias: ‏`androiddebugkey`).
 
 ## מבנה הקוד
 
